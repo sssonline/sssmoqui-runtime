@@ -2081,12 +2081,15 @@ a => A, d => D, y => Y
         <#assign ignoreKey = ec.getResource().expandNoL10n(doNode["@ignore-current-selected-key"]!, "") == "true">
         <#assign initialLoad = ec.getResource().expandNoL10n(doNode["@initial-load"]!, "") == "true">
         <#assign depNodeList = doNode["depends-on"]>
+        <#-- SSS #1384: the depends-on fields that carry their own empty-text, as 'parameter':'text' pairs -->
+        <#assign depEmptyTexts><#list depNodeList as depNode><#if depNode["@empty-text"]?has_content>'${depNode["@parameter"]!depNode["@field"]}':'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(ec.resource.expand(depNode["@empty-text"], ""))}', </#if></#list></#assign>
         <#assign doUrlInfo = sri.makeUrlByType(doNode["@transition"], "transition", doNode, "false")>
         <#assign doUrlParameterMap = doUrlInfo.getParameterMap()>
         <#if currentValue?has_content && !currentDescription?has_content><#assign currentDescription><@widgetTextValue .node true/></#assign></#if>
     <#else>
         <#assign ignoreKey = false>
         <#assign initialLoad = false>
+        <#assign depEmptyTexts = "">
     </#if>
     <drop-down name="${name}" id="${tlId}" class="<#if isDynamicOptions> dynamic-options</#if><#if .node["@style"]?has_content> ${ec.getResource().expandNoL10n(.node["@style"], "")}</#if><#if allowReorder && allowMultiple> allow-reorder</#if><#if validationClasses?has_content> ${validationClasses}</#if>"<#rt>
             <#t><#if allowMultiple> multiple="multiple"</#if><#if allowEmpty> :allow-empty="true"</#if><#if prioritySearch> :priority-search="true"</#if><#if .node["@combo-box"]! == "true"> :combo="true"</#if>
@@ -2097,6 +2100,8 @@ a => A, d => D, y => Y
             <#if isDynamicOptions>
                 options-url="${doUrlInfo.url}" value-field="${doNode["@value-field"]!"value"}" label-field="${doNode["@label-field"]!"label"}"<#if ignoreKey> :ignore-key="true"</#if><#if doNode["@depends-optional"]! == "true"> :depends-optional="true"</#if>
                 <#t><#if doNode["@depends-empty-text"]?has_content> depends-empty-text="${ec.resource.expand(doNode["@depends-empty-text"], "")?html}"</#if>
+                <#-- SSS #1384: a depends-on may carry its own empty-text; keyed by the parameter it sends, like depends-on below -->
+                <#t><#if depEmptyTexts?has_content> :depends-empty-texts="{${depEmptyTexts}}"</#if>
                 <#t> :depends-on="{<#list depNodeList as depNode><#local depNodeField = depNode["@field"]>'${depNode["@parameter"]!depNodeField}':'<@fieldIdByName depNodeField/>'<#sep>, </#list>}"
                 <#t> :options-parameters="{<#list doUrlParameterMap.keySet() as parameterKey><#if doUrlParameterMap.get(parameterKey)?has_content>'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(parameterKey)}':'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(doUrlParameterMap.get(parameterKey))}', </#if></#list>}"
                 <#t><#if doNode["@server-search"]! == "true"> :server-search="true"</#if><#if doNode["@delay"]?has_content> :server-delay="${doNode["@delay"]}"</#if>

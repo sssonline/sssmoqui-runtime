@@ -1069,7 +1069,7 @@ Vue.component('drop-down', {
     props: { options:Array, value:[Array,String], combo:Boolean, allowEmpty:Boolean, prioritySearch:Boolean, multiple:String, submitOnSelect:Boolean, optionsUrl:String, ignoreKey:{type:Boolean,'default':false},
         serverSearch:{type:Boolean,'default':false}, serverDelay:{type:Number,'default':10}, serverMinLength:{type:Number,'default':1},
         optionsParameters:Object, labelField:String, valueField:String, dependsOn:Object, dependsOptional:Boolean,
-        dependsEmptyText:String, optionsLoadInit:Boolean, form:String, tooltip:String },
+        dependsEmptyText:String, dependsEmptyTexts:Object, optionsLoadInit:Boolean, form:String, tooltip:String },
     data: function() { return { curData:null, s2Opts:null, lastVal:null, clearedByUser:false } },
     template: '<select :form="form" :data-title="tooltip"><slot></slot></select>',
     methods: {
@@ -1115,18 +1115,33 @@ Vue.component('drop-down', {
                     pagination: { more: (data.count ? (params.page * pageSize) < data.count : false) } };
             }
         },
+        // SSS #1384: the text an empty drop-down shows while a parent field is blank, or null for 'No results found'. Each
+        //    depends-on may carry its own text (depends-empty-texts, keyed by its parameter); a parent without one uses
+        //    depends-empty-text (#1366), and with neither it never counts (an optional parent such as a narrowing filter).
+        //    The first blank parent that has a text wins. With only depends-empty-text set this is "any parent blank", as before.
+        dependsEmptyTextNow: function() {
+            var texts = this.dependsEmptyTexts || {}; var general = this.dependsEmptyText; var dependsOnMap = this.dependsOn;
+            if (!general && !this.dependsEmptyTexts) return null;
+            for (var doParm in dependsOnMap) { if (dependsOnMap.hasOwnProperty(doParm)) {
+                var text = texts[doParm] || general; if (!text) continue;
+                var doValue = $('#' + dependsOnMap[doParm]).val();
+                if (!doValue || doValue === "\u00a0") return text;
+            }}
+            return null;
+        },
         populateFromUrl: function(params) {
             if (!this.optionsUrl || this.optionsUrl.length === 0) return;
             var reqData = this.serverData(params);
             if (!reqData.hasAllParms && !this.dependsOptional) { this.curData = null; return; }
             var vm = this;
+            var emptyTextAtRequest = this.dependsEmptyTextNow();
             $.ajax({ type:"POST", url:this.optionsUrl, data:reqData, dataType:"json", headers:{Accept:'application/json'},
                 error:moqui.handleAjaxError, success: function(data) {
                     var list = moqui.isArray(data) ? data : data.options;
                     // SSS: a depends-on reload passes the initial value as term for the server; it is not a typed search,
                     //    so it doesn't drop the allow-empty choice
                     // SSS #1366: with depends-empty-text, a parent still blank and nothing to offer shows that text, not a lone blank row
-                    if (list && vm.dependsEmptyText && !reqData.hasAllParms && list.length === 0) { vm.curData = []; }
+                    if (list && emptyTextAtRequest && list.length === 0) { vm.curData = []; }
                     else if (list) { vm.curData = vm.processOptionList(list, null, (params && !params.dependsReload ? params.term : null)); }
                 }});
         }
@@ -1136,8 +1151,8 @@ Vue.component('drop-down', {
         var vm = this;
         var opts = { minimumResultsForSearch:10 };
         // SSS #1366: while a depends-on field is blank the open drop-down says why it is empty (depends-empty-text)
-        if (this.dependsEmptyText) {
-            opts.language = { noResults: function() { return vm.serverData().hasAllParms ? 'No results found' : vm.dependsEmptyText; } };
+        if (this.dependsEmptyText || this.dependsEmptyTexts) {
+            opts.language = { noResults: function() { return vm.dependsEmptyTextNow() || 'No results found'; } };
             jqEl.data('sssResetOpts', { language: opts.language }); // the dialog's shown re-init keeps the text
         }
         if (this.combo) { opts.tags = true; opts.tokenSeparators = [',']; jqEl.addClass("noResetSelect2"); /* so container-dialog's modal-shown handler doesn't clobber tag mode on .select2({}). Space removed from separators so typed values like "Black Dalia" don't get prematurely committed; comma + enter/blur still commit. */ }
