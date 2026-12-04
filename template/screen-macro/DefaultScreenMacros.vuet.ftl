@@ -413,19 +413,35 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
 
 <#macro "form-single">
     <#if sri.doBoundaryComments()><!-- BEGIN form-single[@name=${.node["@name"]}] --></#if>
+    <#-- #1315: a form-single can run inside another form-single's field (a container-dialog holding a form: card #990
+         moves the dialog's output after the screen, but its macros still run here). The form globals below belong to
+         the outer form, which carries on rendering after this one, so save them now and restore them at the end;
+         skip/type flags are locals. Clearing them instead dropped the outer field's closing tags (every later field
+         rendered inside it, the AP Edit Invoice Due Date offset) and blanked the later fields' label ids. -->
+    <#local outerFormInstance = formInstance!"">
+    <#local outerFormSingleNode = formSingleNode!"">
+    <#local outerFormSingleId = formSingleId!"">
+    <#local outerOwnerForm = ownerForm!"">
+    <#local outerFieldsJsName = fieldsJsName!"">
+    <#local outerFieldFormId = fieldFormId!"">
+    <#local outerFsFieldRow = fsFieldRow!false>
+    <#local outerFsBigRow = fsBigRow!false>
+    <#local outerFsRowHelp = fsRowHelp!false>
+    <#local outerLabelCols = labelCols!"">
+    <#assign fieldFormId = ""><#assign fsFieldRow = false><#assign fsBigRow = false><#assign fsRowHelp = false><#assign labelCols = "">
     <#-- Use the formSingleNode assembled based on other settings instead of the straight one from the file: -->
     <#assign formInstance = sri.getFormInstance(.node["@name"])>
     <#assign formSingleNode = formInstance.getFormNode()>
     <#t>${sri.pushSingleFormMapContext(formSingleNode["@map"]!"fieldValues")}
-    <#assign skipStart = formSingleNode["@skip-start"]! == "true">
-    <#assign skipEnd = formSingleNode["@skip-end"]! == "true">
+    <#local skipStart = formSingleNode["@skip-start"]! == "true">
+    <#local skipEnd = formSingleNode["@skip-end"]! == "true">
     <#assign ownerForm = formSingleNode["@owner-form"]!>
-    <#if ownerForm?has_content><#assign skipStart = true><#assign skipEnd = true></#if>
+    <#if ownerForm?has_content><#local skipStart = true><#local skipEnd = true></#if>
     <#assign urlInstance = sri.makeUrlByType(formSingleNode["@transition"], "transition", null, "true")>
     <#assign formSingleId>${ec.getResource().expandNoL10n(formSingleNode["@name"], "")}<#if sectionEntryIndex?has_content>_${sectionEntryIndex}</#if></#assign>
     <#if urlInstance.isScreenUrl()>
-        <#if urlInstance.getTargetTransition()?has_content><#assign formSingleType = "m-form"><#else><#assign formSingleType = "form-link"></#if>
-    <#else><#assign formSingleType = "form"></#if>
+        <#if urlInstance.getTargetTransition()?has_content><#local formSingleType = "m-form"><#else><#local formSingleType = "form-link"></#if>
+    <#else><#local formSingleType = "form"></#if>
     <#if !skipStart>
     <${formSingleType} name="${formSingleId}" id="${formSingleId}" action="${urlInstance.path}"<#if formSingleNode["@focus-field"]?has_content> focus-field="${formSingleNode["@focus-field"]}"</#if><#rt>
             <#t><#if formSingleNode["@body-parameters"]?has_content> :body-parameter-names="[<#list formSingleNode["@body-parameters"]?split(",") as bodyParm>'${bodyParm}'<#sep>,</#list>]"</#if>
@@ -454,9 +470,11 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     <#if !skipEnd></${formSingleType}></#if>
     <#t>${sri.popContext()}<#-- context was pushed for the form-single so pop here at the end -->
     <#if sri.doBoundaryComments()><!-- END   form-single[@name=${.node["@name"]}] --></#if>
-    <#assign ownerForm = ""><#-- clear ownerForm so later form fields don't pick it up -->
-    <#assign formSingleId = "">
-    <#assign fieldsJsName = "">
+    <#-- #1315: hand the globals back to the outer form (all empty at the top level, as before) -->
+    <#assign formInstance = outerFormInstance><#assign formSingleNode = outerFormSingleNode>
+    <#assign ownerForm = outerOwnerForm><#assign formSingleId = outerFormSingleId><#assign fieldsJsName = outerFieldsJsName>
+    <#assign fieldFormId = outerFieldFormId><#assign fsFieldRow = outerFsFieldRow><#assign fsBigRow = outerFsBigRow>
+    <#assign fsRowHelp = outerFsRowHelp><#assign labelCols = outerLabelCols>
 </#macro>
 <#macro "field-ref">
     <#assign fieldRef = .node["@name"]>
@@ -580,7 +598,9 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     <#if ec.getResource().condition(fieldSubParent["@hide"]!, "")><#return></#if>
     <#if fieldSubNode["hidden"]?has_content><#recurse fieldSubNode/><#return></#if>
     <#assign containerStyle = ec.getResource().expandNoL10n(fieldSubNode["@container-style"]!, "")>
-    <#assign curFieldTitle><@fieldTitle fieldSubNode/></#assign>
+    <#-- #1315: local, because the closing tags below read it after the field's widgets ran, and a form nested in
+         those widgets (a dialog's form) would otherwise leave its own last title here -->
+    <#local curFieldTitle><@fieldTitle fieldSubNode/></#local>
     <#-- #1099: the field's help goes on its label (Find popup labels too: there the sub-node is the header-field) -->
     <#assign curFieldHelp = "">
     <#if !fieldSubNode["submit"]?has_content && !titleIsBlank(curFieldTitle)><#assign curFieldHelp = fieldHelpText(fieldSubNode)></#if>
