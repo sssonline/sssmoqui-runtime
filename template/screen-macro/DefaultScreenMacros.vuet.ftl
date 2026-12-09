@@ -144,9 +144,11 @@ ${sri.renderSectionInclude(.node)}
 
 <#macro "container-dialog">
     <#-- icon="" (present but empty) suppresses the button icon entirely; an absent icon attribute
-         keeps the default (card #937: dialog buttons had no no-icon option, unlike links) -->
+         keeps the default (card #937: dialog buttons had no no-icon option, unlike links). ?trim makes
+         it a plain string: the raw attribute is a node that is also a 1-item sequence, so ?has_content
+         is always true for it and the <i> guard below never fired (card #960) -->
     <#assign iconClass = "fa fa-external-link">
-    <#if .node["@icon"]??><#assign iconClass = .node["@icon"]></#if>
+    <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
     <#if .node["@condition"]?has_content><#assign conditionResult = ec.getResource().condition(.node["@condition"], "")><#else><#assign conditionResult = true></#if>
     <#if conditionResult>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
@@ -187,7 +189,8 @@ ${sri.renderSectionInclude(.node)}
     <#if .node["@condition"]?has_content><#assign conditionResult = ec.getResource().condition(.node["@condition"], "")><#else><#assign conditionResult = true></#if>
     <#if conditionResult>
         <#assign iconClass = "glyphicon glyphicon-share">
-        <#if .node["@icon"]??><#assign iconClass = .node["@icon"]></#if>
+        <#-- ?trim: a plain string, so icon="" really omits the <i> below (card #960, see container-dialog) -->
+        <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
         <#assign title = ec.getResource().expand(.node["@title"], "")>
         <#if !title?has_content><#assign title = buttonText></#if>

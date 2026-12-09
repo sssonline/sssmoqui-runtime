@@ -484,6 +484,22 @@ Vue.component('dynamic-dialog', {
         if (this.openDialog) { jqEl.modal('show'); }
     }
 });
+/* card #830: a modal's aria-hidden follows whether it is shown. The dialog templates above (and the static
+   screen-document-dialog in WebrootVue.vuet.ftl) start with aria-hidden="true" and Bootstrap 3 never changes it, so an
+   open dialog stayed hidden from assistive technology while its first input took focus, and Chrome logged "Blocked
+   aria-hidden on an element because its descendant retained focus". Cleared on show.bs.modal, which fires before the
+   modal displays and focuses anything (these modals have no fade, so Bootstrap focuses synchronously inside
+   modal('show')); restored on hidden.bs.modal. Delegated from the document so every modal is covered, whenever it was
+   added. e.target === this keeps a nested dialog's events, which bubble, from changing the dialog around it; a show
+   another handler prevented leaves the attribute alone. Vue does not rewrite the static attribute on a re-render
+   (its value never changes in the template), so the jQuery change stands. */
+$(document).on('show.bs.modal', '.modal', function(e) {
+    if (e.target !== this || e.isDefaultPrevented()) return;
+    this.removeAttribute('aria-hidden');
+}).on('hidden.bs.modal', '.modal', function(e) {
+    if (e.target !== this) return;
+    this.setAttribute('aria-hidden', 'true');
+});
 Vue.component('tree-top', {
     template: '<ul :id="id" class="tree-list"><tree-item v-for="model in itemList" :key="model.id" :model="model" :top="top"/></ul>',
     props: { id:{type:String,required:true}, items:{type:[String,Array],required:true}, openPath:String, parameters:Object },

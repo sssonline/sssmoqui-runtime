@@ -265,13 +265,16 @@ ${sri.renderSectionInclude(.node)}
 </#macro>
 
 <#macro "container-dialog">
+    <#-- icon="" omits the button icon; an absent icon keeps the default. ?trim makes the attribute a plain
+         string (the raw attribute node is also a 1-item sequence, so ?has_content is true even when empty)
+         and the button guards its <i> on it (card #960, as the vuet macro) -->
     <#assign iconClass = "fa fa-share">
-    <#if .node["@icon"]?has_content><#assign iconClass = .node["@icon"]></#if>
+    <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
     <#if .node["@condition"]?has_content><#assign conditionResult = ec.getResource().condition(.node["@condition"], "")><#else><#assign conditionResult = true></#if>
     <#if conditionResult>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
         <#assign cdDivId><@nodeId .node/></#assign>
-        <button id="${cdDivId}-button" type="button" data-toggle="modal" data-target="#${cdDivId}" data-original-title="${buttonText}" data-placement="bottom" class="btn btn-${ec.getResource().expandNoL10n(.node["@type"]!"primary", "")} btn-sm ${ec.getResource().expandNoL10n(.node["@button-style"]!"", "")}"><i class="${iconClass}"></i> ${buttonText}</button>
+        <button id="${cdDivId}-button" type="button" data-toggle="modal" data-target="#${cdDivId}" data-original-title="${buttonText}" data-placement="bottom" class="btn btn-${ec.getResource().expandNoL10n(.node["@type"]!"primary", "")} btn-sm ${ec.getResource().expandNoL10n(.node["@button-style"]!"", "")}"><#if iconClass?has_content><i class="${iconClass}"></i> </#if>${buttonText}</button>
         <#if _openDialog! == cdDivId><#assign afterScreenScript>$('#${cdDivId}').modal('show'); </#assign><#t>${sri.appendToScriptWriter(afterScreenScript)}</#if>
         <div id="${cdDivId}" class="modal container-dialog" aria-hidden="true" style="display: none;" tabindex="-1">
             <div class="modal-dialog" style="width: ${.node["@width"]!"760"}px;">
@@ -306,15 +309,16 @@ ${sri.renderSectionInclude(.node)}
 </#macro>
 
 <#macro "dynamic-dialog">
+    <#-- icon="" omits the button icon (card #960, see container-dialog) -->
     <#assign iconClass = "fa fa-share">
-    <#if .node["@icon"]?has_content><#assign iconClass = .node["@icon"]></#if>
+    <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
     <#if .node["@condition"]?has_content><#assign conditionResult = ec.getResource().condition(.node["@condition"], "")><#else><#assign conditionResult = true></#if>
     <#if conditionResult>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
         <#assign urlInstance = sri.makeUrlByType(.node["@transition"], "transition", .node, "true")>
         <#assign ddDivId><@nodeId .node/></#assign>
 
-        <button id="${ddDivId}-button" type="button" data-toggle="modal" data-target="#${ddDivId}" data-original-title="${buttonText}" data-placement="bottom" class="btn btn-${.node["@type"]!"primary"} btn-sm"><i class="${iconClass}"></i> ${buttonText}</button>
+        <button id="${ddDivId}-button" type="button" data-toggle="modal" data-target="#${ddDivId}" data-original-title="${buttonText}" data-placement="bottom" class="btn btn-${.node["@type"]!"primary"} btn-sm"><#if iconClass?has_content><i class="${iconClass}"></i> </#if>${buttonText}</button>
         <#assign afterFormText>
         <div id="${ddDivId}" class="modal dynamic-dialog" aria-hidden="true" style="display: none;" tabindex="-1">
             <div class="modal-dialog" style="width: ${.node["@width"]!"760"}px;">
