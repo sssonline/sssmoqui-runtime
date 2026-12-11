@@ -270,6 +270,14 @@ on the same screen to increase reusability of those screens -->
     <#-- entity field type where the form declares one: id and text types export as text -->
     <#local vType = (formInstance.getFieldValidateNode(dNode)["@type"])!"">
     <#if vType == "id" || vType == "id-long" || vType?starts_with("text-")><#return "text"></#if>
+    <#-- #1419: a column that links to a record on some rows (an anchor link in a conditional-field, e.g. an invoice
+         number linked only on invoice rows) is an identifier column on every row; reached only when the default-field
+         gave no numeric signal (no right alignment, no total, no display format) -->
+    <#list fieldNode["conditional-field"] as condNode>
+        <#list condNode["link"] as condLink>
+            <#if ["", "auto", "anchor", "anchor-button"]?seq_contains(condLink["@link-type"]!"")><#return "text"></#if>
+        </#list>
+    </#list>
     <#return "auto">
 </#function>
 <#macro formListSubField fieldNode>
