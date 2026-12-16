@@ -2080,6 +2080,10 @@ a => A, d => D, y => Y
          runtime/component/basalt/screen/basaltstatic/js/common.js. -->
     <#assign allowReorder = ec.getResource().expandNoL10n(.node["@allow-reorder"]!, "") == "true">
     <#assign prioritySearch = ec.getResource().expandNoL10n(.node["@priority-search"]!, "") == "true">
+    <#-- SSS #906: disable-unlisted-current shows a current value that is not in the options as a disabled option -->
+    <#assign disableUnlisted = ec.getResource().expandNoL10n(.node["@disable-unlisted-current"]!, "") == "true">
+    <#-- SSS #1444: placeholder is the text shown in the closed drop-down while no value is picked -->
+    <#assign ddPlaceholder = ec.getResource().expand(.node["@placeholder"]!"", "")>
     <#assign isDynamicOptions = .node["dynamic-options"]?has_content>
     <#assign name><@fieldName .node/></#assign>
     <#assign namePlain = ddFieldNode["@name"]>
@@ -2119,7 +2123,7 @@ a => A, d => D, y => Y
             <#t><#if inputHelp(.node)?has_content> tooltip="${inputHelp(.node)}"</#if>
             <#t><#if ownerForm?has_content> form="${ownerForm}"</#if><#if .node["@size"]?has_content> size="${.node["@size"]}"</#if>
             <#t><#if allowMultiple> :value="[<#list currentValueList as curVal><#if curVal?has_content>'${curVal}',</#if></#list>]"<#else> value="${currentValue!}"</#if>
-            <#t><#if .node["@submit-on-select"]! == "true"> :submit-on-select="true"</#if>
+            <#t><#if .node["@submit-on-select"]! == "true"> :submit-on-select="true"</#if><#if ddPlaceholder?has_content && !allowMultiple> placeholder="${ddPlaceholder?html}"</#if>
             <#if isDynamicOptions>
                 options-url="${doUrlInfo.url}" value-field="${doNode["@value-field"]!"value"}" label-field="${doNode["@label-field"]!"label"}"<#if ignoreKey> :ignore-key="true"</#if><#if doNode["@depends-optional"]! == "true"> :depends-optional="true"</#if>
                 <#t><#if doNode["@depends-empty-text"]?has_content> depends-empty-text="${ec.resource.expand(doNode["@depends-empty-text"], "")?html}"</#if>
@@ -2131,7 +2135,7 @@ a => A, d => D, y => Y
                 <#t><#if doNode["@min-length"]?has_content> :server-min-length="${doNode["@min-length"]}"</#if>
                 <#t><#if initialLoad> :options-load-init="true"</#if>
             </#if>
-                :options="[<#if currentValue?has_content && !allowMultiple && !optionsHasCurrent>{id:'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentValue)}',text:'<#if currentDescription?has_content>${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentDescription!)}<#else>${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentValue)}</#if>'<#if ignoreKey>,ignoreKey:true</#if>},</#if><#rt>
+                :options="[<#if currentValue?has_content && !allowMultiple && !optionsHasCurrent>{id:'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentValue)}',text:'<#if currentDescription?has_content>${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentDescription!)}<#else>${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(currentValue)}</#if>'<#if ignoreKey>,ignoreKey:true</#if><#if disableUnlisted>,disabled:true</#if>},</#if><#rt>
                     <#t><#list (options.keySet())! as key>{id:'<#if key?has_content>${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(key)}<#else>\u00a0</#if>',text:'${Static["org.moqui.util.WebUtilities"].encodeHtmlJsSafe(options.get(key)!)}'}<#sep>,</#list>]"
             <#lt>>
             <#-- support <#if .node["@current"]! == "first-in-list"> again? -->

@@ -1085,7 +1085,7 @@ Vue.component('drop-down', {
     props: { options:Array, value:[Array,String], combo:Boolean, allowEmpty:Boolean, prioritySearch:Boolean, multiple:String, submitOnSelect:Boolean, optionsUrl:String, ignoreKey:{type:Boolean,'default':false},
         serverSearch:{type:Boolean,'default':false}, serverDelay:{type:Number,'default':10}, serverMinLength:{type:Number,'default':1},
         optionsParameters:Object, labelField:String, valueField:String, dependsOn:Object, dependsOptional:Boolean,
-        dependsEmptyText:String, dependsEmptyTexts:Object, optionsLoadInit:Boolean, form:String, tooltip:String },
+        dependsEmptyText:String, dependsEmptyTexts:Object, optionsLoadInit:Boolean, form:String, tooltip:String, placeholder:String },
     data: function() { return { curData:null, s2Opts:null, lastVal:null, clearedByUser:false } },
     template: '<select :form="form" :data-title="tooltip"><slot></slot></select>',
     methods: {
@@ -1170,6 +1170,18 @@ Vue.component('drop-down', {
         if (this.dependsEmptyText || this.dependsEmptyTexts) {
             opts.language = { noResults: function() { return vm.dependsEmptyTextNow() || 'No results found'; } };
             jqEl.data('sssResetOpts', { language: opts.language }); // the dialog's shown re-init keeps the text
+        }
+        // SSS #1444: the text of a drop-down with no value. A blank here is an option of its own (id '' or \u00a0), not
+        //    select2's "nothing selected", so the placeholder id is one no option has and the blank is drawn as the
+        //    placeholder too; the open list still shows the plain blank row, and nothing extra is submitted
+        if (this.placeholder && this.multiple !== "multiple") {
+            var placeholderText = this.placeholder;
+            opts.placeholder = { id:'_placeholder_', text:placeholderText };
+            opts.templateSelection = function(data) {
+                if (data.id && data.id !== '\u00a0') return data.text;
+                return $('<span class="select2-selection__placeholder"></span>').text(placeholderText);
+            };
+            jqEl.data('sssResetOpts', $.extend({}, jqEl.data('sssResetOpts'), { placeholder:opts.placeholder, templateSelection:opts.templateSelection }));
         }
         if (this.combo) { opts.tags = true; opts.tokenSeparators = [',']; jqEl.addClass("noResetSelect2"); /* so container-dialog's modal-shown handler doesn't clobber tag mode on .select2({}). Space removed from separators so typed values like "Black Dalia" don't get prematurely committed; comma + enter/blur still commit. */ }
         if (this.multiple === "multiple") {
