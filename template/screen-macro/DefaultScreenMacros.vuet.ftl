@@ -196,10 +196,13 @@ ${sri.renderSectionInclude(.node)}
         <#if !title?has_content><#assign title = buttonText></#if>
         <#assign urlInstance = sri.makeUrlByType(.node["@transition"], "transition", .node, "true")>
         <#assign ddDivId><@nodeId .node/></#assign>
+        <#-- tooltip (card #1324), as container-dialog: data-toggle belongs to the modal, so the data-tooltip marker
+             feeds the app-wide delegated init; it doubles as the accessible name for an icon-only button -->
+        <#assign ddTooltip = ec.getResource().expand(.node["@tooltip"]!"", "")>
         <#if urlInstance.disableLink>
             <button id="${ddDivId}-button" name="${ddDivId}-button" type="button" class="disabled text-muted btn btn-${.node["@type"]!"primary"} btn-sm ${ec.getResource().expandNoL10n(.node["@button-style"]!"", "")}"><#if iconClass?has_content><i class="${iconClass}"></i> </#if>${buttonText}</button>
         <#else>
-            <button id="${ddDivId}-button" name="${ddDivId}-button" type="button" data-toggle="modal" data-target="#${ddDivId}" data-original-title="${buttonText}" data-placement="bottom" class="btn btn-${.node["@type"]!"primary"} btn-sm ${ec.getResource().expandNoL10n(.node["@button-style"]!"", "")}"><#if iconClass?has_content><i class="${iconClass}"></i> </#if>${buttonText}</button>
+            <button id="${ddDivId}-button" name="${ddDivId}-button" type="button" data-toggle="modal" data-target="#${ddDivId}"<#if ddTooltip?has_content> data-tooltip="true" data-original-title="${ddTooltip?html}" aria-label="${ddTooltip?html}"<#else> data-original-title="${buttonText}"</#if> data-placement="bottom" class="btn btn-${.node["@type"]!"primary"} btn-sm ${ec.getResource().expandNoL10n(.node["@button-style"]!"", "")}"><#if iconClass?has_content><i class="${iconClass}"></i> </#if>${buttonText}</button>
             <#assign afterFormText>
             <dynamic-dialog id="${ddDivId}" url="${urlInstance.urlWithParams}" width="${.node["@width"]!"760"}" title="${title}"<#if _openDialog! == ddDivId> :openDialog="true"</#if>></dynamic-dialog>
             </#assign>
