@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <row-col xs="8"><label text="${visit.webappName}"/></row-col></container-row>
                 <container-row><row-col xs="4" style="text-right"><label text="From Date" type="strong"/></row-col>
                     <row-col xs="8"><label text="${ec.l10n.format(visit.fromDate, '')}"/></row-col></container-row>
-                <container-row><row-col xs="4" style="text-right"><label text="Thru Date" type="strong"/></row-col>
+                <container-row><row-col xs="4" style="text-right"><label text="Through Date" type="strong"/></row-col>
                     <row-col xs="8"><label text="${ec.l10n.format(visit.thruDate, '')}"/></row-col></container-row>
             </row-col><row-col md="3">
                 <container-row><row-col xs="4" style="text-right"><label text="User" type="strong"/></row-col>
