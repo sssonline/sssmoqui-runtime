@@ -148,7 +148,7 @@ ${sri.renderSectionInclude(.node)}
          it a plain string: the raw attribute is a node that is also a 1-item sequence, so ?has_content
          is always true for it and the <i> guard below never fired (card #960) -->
     <#assign iconClass = "fa fa-external-link">
-    <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
+    <#if .node["@icon"]??><#assign iconClass = ec.getResource().expandNoL10n(.node["@icon"], "")?trim></#if>
     <#if .node["@condition"]?has_content><#assign conditionResult = ec.getResource().condition(.node["@condition"], "")><#else><#assign conditionResult = true></#if>
     <#if conditionResult>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
@@ -190,7 +190,7 @@ ${sri.renderSectionInclude(.node)}
     <#if conditionResult>
         <#assign iconClass = "glyphicon glyphicon-share">
         <#-- ?trim: a plain string, so icon="" really omits the <i> below (card #960, see container-dialog) -->
-        <#if .node["@icon"]??><#assign iconClass = .node["@icon"]?trim></#if>
+        <#if .node["@icon"]??><#assign iconClass = ec.getResource().expandNoL10n(.node["@icon"], "")?trim></#if>
         <#assign buttonText = ec.getResource().expand(.node["@button-text"], "")>
         <#assign title = ec.getResource().expand(.node["@title"], "")>
         <#if !title?has_content><#assign title = buttonText></#if>
@@ -316,8 +316,9 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
                 <#if linkNode["image"]?has_content><#assign imageNode = linkNode["image"][0]/>
                     <input type="image" src="${sri.makeUrlByType(imageNode["@url"],imageNode["@url-type"]!"content",null,"true")}"<#if imageNode["@alt"]?has_content> alt="${imageNode["@alt"]}"</#if><#if confirmationMessage?has_content> onclick="return confirm('${confirmationMessage?js_string}')"</#if>>
                 <#else>
-                    <#assign iconClass = linkNode["@icon"]!>
-                    <#if !iconClass?has_content && linkNode["@text"]?has_content><#assign iconClass = sri.getThemeIconClass(linkNode["@text"])!></#if>
+                    <#-- icon="" means no icon, same as the dialogs; an absent icon falls back to the theme icon for the text -->
+                    <#assign iconClass = "">
+                    <#if linkNode["@icon"]??><#assign iconClass = ec.getResource().expandNoL10n(linkNode["@icon"], "")?trim><#elseif linkNode["@text"]?has_content><#assign iconClass = sri.getThemeIconClass(linkNode["@text"])!></#if>
                     <#assign badgeMessage = ec.getResource().expand(linkNode["@badge"]!, "")/>
                     <#rt><button type="submit" class="<#if linkNode["@link-type"]! == "hidden-form-link">button-plain<#else>btn btn-${linkNode["@btn-type"]!"primary"} btn-sm</#if><#if .node["@style"]?has_content> ${ec.getResource().expandNoL10n(.node["@style"], "")}</#if>"
                         <#t><#if confirmationMessage?has_content> onclick="return confirm('${confirmationMessage?js_string}')"</#if>
@@ -1340,7 +1341,8 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     <#assign subColInfoList = formListInfo.getSubColInfo()!>
     <#assign hasSubColumns = subColInfoList?has_content>
     <#assign tableStyle><#if .node["@style"]?has_content> ${ec.getResource().expandNoL10n(.node["@style"], "")}</#if></#assign>
-    <#assign height = formNode["@height"]!"9999">
+    <#-- card #1481: no height unless the form-list sets one; a fixed 9999px default let a longer list spill over the page footer -->
+    <#assign height = formNode["@height"]!"">
     <#assign numColumns = (mainColInfoList?size)!100>
     <#if numColumns == 0><#assign numColumns = 100></#if>
     <#assign formName = ec.getResource().expandNoL10n(formNode["@name"], "")>
@@ -1363,7 +1365,7 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
             (!formNode["@paginate-always-show"]?has_content || formNode["@paginate-always-show"]! == "true" || ((context[listName + "PageMaxIndex"]!1) > 0)))>
 
 <#if usePageScroll>
-<div class="form-list-height" style="max-height: ${height}px;">
+<div class="form-list-height"<#if height?has_content> style="max-height: ${height}px;"</#if>>
 </#if>
 <#if isServerStatic><#-- client rendered, static -->
     <#if !skipHeader><@paginationHeaderModals formListInfo formId isHeaderDialog/></#if>
@@ -2190,8 +2192,8 @@ a => A, d => D, y => Y
 <#macro submit>
     <#assign confirmationMessage = ec.getResource().expand(.node["@confirmation"]!, "")/>
     <#assign buttonText><#if .node["@text"]?has_content>${ec.getResource().expand(.node["@text"], "")}<#else><@fieldTitle .node?parent/></#if></#assign>
-    <#assign iconClass = .node["@icon"]!>
-    <#if !iconClass?has_content><#assign iconClass = sri.getThemeIconClass(buttonText)!></#if>
+    <#-- icon="" means no icon, same as the dialogs; an absent icon falls back to the theme icon for the text -->
+    <#if .node["@icon"]??><#assign iconClass = ec.getResource().expandNoL10n(.node["@icon"], "")?trim><#else><#assign iconClass = sri.getThemeIconClass(buttonText)!></#if>
     <button type="submit" name="<@fieldName .node/>" value="<@fieldName .node/>" id="<@fieldId .node/>"<#rt>
             <#t><#if confirmationMessage?has_content> onclick="return confirm('${confirmationMessage?js_string}');"</#if>
             <#t><#if .node?parent["@tooltip"]?has_content> data-toggle="tooltip" title="${ec.getResource().expand(.node?parent["@tooltip"], "")}"</#if>
