@@ -706,6 +706,9 @@ Vue.component('m-form', {
                 targetEl.parents(".form-group").find(".select2-selection").removeClass("is-changed");
                 targetEl.removeClass("is-changed");
             }
+            // a date range's one label shows a change to either date (#1113)
+            var rangeEl = targetEl.closest(".aspen-date-range");
+            if (rangeEl.length) rangeEl.children("label").toggleClass("is-changed", rangeEl.find("input.is-changed").length > 0);
         }
     },
     mounted: function() {
@@ -1507,6 +1510,27 @@ $(document.body).on('shown.bs.tooltip', function() {
 // a default-options instance created just to hide it
 $(document.body).on('click', '[data-toggle="tooltip"], [data-tooltip]', function() {
     var tt = $(this).data('bs.tooltip'); if (tt) tt.hide(); });
+// date range (#1113): two date entries under one label (field-row-big range="true", header-field range-thru, or the same
+// markup by hand). A start after the end is flagged under the entries and stops the submit; a blank or partly typed side
+// and a disabled entry are never flagged. Listens in the capture phase so it runs before every kind of form (m-form,
+// form-link, a plain form for a PDF). Returns true when the range is fine.
+moqui.checkDateRange = function(rangeEl) {
+    var inputs = rangeEl.querySelectorAll('.input-group.date > input');
+    var isDate = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/;
+    var bad = inputs.length === 2 && !inputs[0].disabled && !inputs[1].disabled &&
+            isDate.test(inputs[0].value) && isDate.test(inputs[1].value) && inputs[0].value > inputs[1].value;
+    $(rangeEl).toggleClass('aspen-date-range-invalid', bad).find('.aspen-date-range-error').remove();
+    if (bad) $('<div class="aspen-date-range-error" role="alert"></div>').text('The start date is after the end date.')
+            .appendTo($(rangeEl).find('.aspen-date-range-entries'));
+    return !bad;
+};
+document.addEventListener('submit', function(evt) {
+    var ranges = evt.target.querySelectorAll('.aspen-date-range'); var firstBad = null;
+    for (var ri = 0; ri < ranges.length; ri++) { if (!moqui.checkDateRange(ranges[ri]) && !firstBad) firstBad = ranges[ri]; }
+    if (firstBad) { evt.preventDefault(); evt.stopImmediatePropagation(); $(firstBad).find('input').first().focus(); }
+}, true);
+// once flagged, look again as either date changes
+$(document.body).on('change', '.aspen-date-range-invalid', function() { moqui.checkDateRange(this); });
 // companion download (card #1165): a check PDF button or link carrying a non-blank alsoDownloadUrl (set when some checks
 // need a separate attachment sheet) also downloads that URL on the same click; a hidden iframe fetches it so the page
 // itself is not navigated. Buttons carry it as a form input, plain links (transitions without actions) in their href.

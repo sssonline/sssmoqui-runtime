@@ -508,7 +508,38 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     </div><#-- /row -->
     <#assign fsFieldRow = false>
 </#macro>
+<#-- #1113: two dates read as one field: one label over (or beside) two entries joined by " - ". Both fields keep their own
+     name, default and required rule; each one's own title is there for screen readers only. The check that the start is not
+     after the end is moqui.checkDateRange in WebrootVue.js. -->
+<#macro dateRange rangeTitle rangeHelp labelFor fromContent thruContent inRow>
+    <#local hasBoth = fromContent?trim?has_content && thruContent?trim?has_content>
+    <div class="<#if inRow>big-row-item<#else>row</#if> aspen-date-range">
+        <label class="control-label<#if !inRow> col-sm-2</#if>" for="${labelFor}_idate"><#if rangeHelp?has_content><span data-toggle="tooltip" title="${rangeHelp?html}">${rangeTitle}</span><#else>${rangeTitle}</#if></label>
+        <div class="aspen-date-range-entries<#if !inRow> col-sm-10</#if>">
+            ${fromContent}<#if hasBoth><span class="aspen-date-range-dash">-</span></#if>${thruContent}
+        </div>
+    </div>
+</#macro>
+<#macro fieldRangeRow rowNode>
+    <#local rangeTitle = ec.getResource().expand(rowNode["@title"]!"", "")>
+    <#local rangeHelp = ec.getResource().expand(rowNode["@tooltip"]!"", "")>
+    <#-- a range can sit inside another field-row-big: put that row's flags back at the end -->
+    <#local outerFieldRow = fsFieldRow!false><#local outerBigRow = fsBigRow!false><#local outerRowHelp = fsRowHelp!false>
+    <#assign fsFieldRow = true><#assign fsBigRow = true><#assign fsRowHelp = rangeHelp?has_content><#assign fsRangeRow = true>
+    <#local fromContent><#visit rowNode["field-ref"][0]></#local>
+    <#local thruContent><#visit rowNode["field-ref"][1]></#local>
+    <#assign fsFieldRow = outerFieldRow><#assign fsBigRow = outerBigRow><#assign fsRowHelp = outerRowHelp><#assign fsRangeRow = false>
+    <#if (fromContent + thruContent)?trim?has_content>
+        <@dateRange rangeTitle=rangeTitle rangeHelp=rangeHelp labelFor="${formSingleId}_${rowNode['field-ref'][0]['@name']}" fromContent=fromContent thruContent=thruContent inRow=outerBigRow/>
+    </#if>
+</#macro>
+<#-- #1113: the Find popup's fields: true for the end date of a range, which its start date's header-field (@range-thru) shows -->
+<#function isRangeThruField listFormNode fieldName>
+    <#list listFormNode["field"] as rangeFieldNode><#if rangeFieldNode["header-field"]?has_content && rangeFieldNode["header-field"][0]["@range-thru"]! == fieldName><#return true></#if></#list>
+    <#return false>
+</#function>
 <#macro "field-row-big">
+    <#if .node["@range"]! == "true"><@fieldRangeRow .node/><#return></#if>
     <#-- #1099: a row of inputs sharing one label carries one hand-written help on that label (@tooltip, only with a
          @title); it replaces the help of every input in the row, so those inputs show none (fsRowHelp) -->
     <#assign rowHelp = "">
@@ -615,7 +646,9 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     <#if bigRow>
         <div class="big-row-item">
             <div class="form-group">
-                <#if curFieldTitle?has_content && !fieldSubNode["submit"]?has_content>
+                <#if fsRangeRow!false>
+                    <label class="sr-only" for="${formSingleId}_${fieldSubParent["@name"]}_idate">${curFieldTitle}</label>
+                <#elseif curFieldTitle?has_content && !fieldSubNode["submit"]?has_content>
                     <label class="control-label" for="${formSingleId}_${fieldSubParent["@name"]}">${curFieldLabel}</label><#-- was form-title -->
                 </#if>
     <#else>
@@ -894,7 +927,18 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
                             <#if !(ec.getResource().condition(fieldNode["@hide"]!, "") || allHidden ||
                                     ((!fieldNode["@hide"]?has_content) && fieldNode?children?size == 1 &&
                                     (headerFieldNode["hidden"]?has_content || headerFieldNode["ignored"]?has_content)))>
+                                <#if isRangeThruField(formNode, fieldNode["@name"])><#-- #1113: shown with its start date -->
+                                <#elseif headerFieldNode["@range-thru"]?has_content>
+                                    <#assign rangeThruNode = formListInfo.getFormInstance().getFieldNode(headerFieldNode["@range-thru"])["header-field"][0]>
+                                    <#assign rangeTitle><@fieldTitle headerFieldNode/></#assign>
+                                    <#assign fsRangeRow = true>
+                                    <#assign rangeFromContent><@formSingleWidget headerFieldNode headerFormId "col-sm" false true/></#assign>
+                                    <#assign rangeThruContent><@formSingleWidget rangeThruNode headerFormId "col-sm" false true/></#assign>
+                                    <#assign fsRangeRow = false>
+                                    <@dateRange rangeTitle=rangeTitle rangeHelp=fieldHelpText(headerFieldNode) labelFor="${headerFormId}_${fieldNode['@name']}" fromContent=rangeFromContent thruContent=rangeThruContent inRow=false/>
+                                <#else>
                                 <@formSingleWidget headerFieldNode headerFormId "col-sm" false false/>
+                                </#if>
                             <#elseif (headerFieldNode["hidden"])?has_content>
                                 <#recurse headerFieldNode/>
                             </#if>
@@ -1294,6 +1338,15 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
                     <#list headerFieldNode?children as widgetNode><#if widgetNode?node_name == "set">${sri.setInContext(widgetNode)}</#if></#list>
                     <#list headerFieldNode?children as widgetNode><#if widgetNode?node_name != "set">
                         <#assign fieldValue><@widgetTextValue widgetNode/></#assign>
+                        <#-- #1113: a range reads as one filter, "Date: 2026-12-01 - 2026-12-31" (one side open when it is blank) -->
+                        <#if isRangeThruField(formNode, fieldNode["@name"])><#assign fieldValue = "">
+                        <#elseif headerFieldNode["@range-thru"]?has_content>
+                            <#-- widgetTextValue sets fieldValue itself, so keep the start date first -->
+                            <#assign rangeFromValue = fieldValue?trim>
+                            <#assign rangeThruNode = formListInfo.getFormInstance().getFieldNode(headerFieldNode["@range-thru"])["header-field"][0]>
+                            <#assign rangeThruValue><#list rangeThruNode?children as thruWidgetNode><@widgetTextValue thruWidgetNode/></#list></#assign>
+                            <#assign fieldValue = ""><#if rangeFromValue?has_content || rangeThruValue?trim?has_content><#assign fieldValue = (rangeFromValue + " - " + rangeThruValue?trim)?trim></#if>
+                        </#if>
                         <#if fieldValue?has_content>
                             <span style="white-space:nowrap;" v-pre><strong><@fieldTitle headerFieldNode/>:</strong> <span class="text-success">${fieldValue}</span></span>
                             <#assign haveFilters = true>
