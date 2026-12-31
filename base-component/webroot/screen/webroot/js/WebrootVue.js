@@ -632,9 +632,15 @@ Vue.component('m-form', {
                 // console.info('m-form parameters ' + JSON.stringify(formData));
                 // for (var key of formData.keys()) { console.log('m-form key ' + key + ' val ' + JSON.stringify(formData.get(key))); }
                 this.$root.loading++;
+                var formEl = this.$el;
                 $.ajax({ type:this.method, url:(this.$root.appRootPath + this.action), data:formData, contentType:false, processData:false,
-                    headers:{Accept:'application/json'}, error:moqui.handleLoadError, success:this.handleResponse });
+                    headers:{Accept:'application/json'}, success:this.handleResponse,
+                    error:function(jqXHR, textStatus, errorThrown) {
+                        moqui.handleLoadError(jqXHR, textStatus, errorThrown);
+                        moqui.reopenMore(formEl, jqXHR.responseJSON && jqXHR.responseJSON.validationErrors); // #1487
+                    } });
             } else if (!this.noValidate) {
+                moqui.reopenMore(this.$el); // #1487
                 // For convenience, attempt to focus the first invalid element.
                 // Begin by finding the first invalid input
                 var invEle = jqEl.find('div.has-error input, div.has-error select, div.has-error textarea').first();
@@ -732,14 +738,15 @@ Vue.component('m-form', {
         // ignore: name-less, never-validatable form controls (select2/selectivity/typeahead search
         // inputs, plain buttons) so the MoquiLib elements() override doesn't console.error "has no
         // name assigned" for each on every valid() call (card #913). ':hidden' is the plugin default
-        // and MUST stay first: setting ignore REPLACES the default rather than extending it. No
+        // and MUST stay in the list: setting ignore REPLACES the default rather than extending it. No
         // validation change — a control without a name has no rules and was always filtered out
         // right after the warning. contenteditable deliberately not ignored (the override names it).
         if (!this.noValidate) jqEl.validate({ errorClass: 'help-block', errorElement: 'span',
             // sssonline (Simple Report #1155): a field's tooltip is its title attribute, which jQuery Validate would show as
             // the error message ("documentName" instead of "This field is required.")
             ignoreTitle: true,
-            ignore: ':hidden, input:not([name]), button:not([name]), select:not([name]), textarea:not([name])',
+            // #1487: the fields of a closed More group are checked too, so a bad value in one cannot slip past
+            ignore: '[type="hidden"], :hidden:not(.aspen-more-fields *), input:not([name]), button:not([name]), select:not([name]), textarea:not([name])',
             highlight: function(element, errorClass, validClass) { $(element).parents('.form-group').removeClass('has-success').addClass('has-error'); },
             unhighlight: function(element, errorClass, validClass) { $(element).parents('.form-group').removeClass('has-error').addClass('has-success'); }
         });
@@ -1546,6 +1553,40 @@ document.addEventListener('submit', function(evt) {
 }, true);
 // once flagged, look again as either date changes
 $(document.body).on('change', '.aspen-date-range-invalid', function() { moqui.checkDateRange(this); });
+// More button (#1487): opens and closes the links or fields named by its aria-controls, in place. A field-group with
+// more="true" renders one in a form; its fields are submitted whether open or closed.
+moqui.moreValues = function(moreEl) {
+    return $(moreEl).find(':input[name]').not('[type="hidden"], button').map(function() {
+        return { el:this, value:this.type === 'checkbox' || this.type === 'radio' ? this.checked : ($(this).val() || '').toString() }; }).get();
+};
+moqui.toggleMore = function(btnEl, open) {
+    var moreEl = document.getElementById(btnEl.getAttribute('aria-controls')); if (!moreEl) return;
+    $(moreEl).toggleClass('in', open);
+    $(btnEl).attr('aria-expanded', open ? 'true' : 'false').children('.glyphicon')
+            .toggleClass('glyphicon-chevron-up', open).toggleClass('glyphicon-chevron-down', !open);
+    if (open && !$(moreEl).data('moreInitial')) {
+        // nothing can be entered before the first open, so these are the values the form filled in by itself
+        $(moreEl).data('moreInitial', moqui.moreValues(moreEl));
+        // a drop-down set up while hidden has no width to measure, so set it up again as the dialogs do
+        $(moreEl).find(':not(.noResetSelect2)>select:not(.noResetSelect2)').each(function() { $(this).select2($(this).data('sssResetOpts') || {}); });
+    }
+};
+// after a failed save: open each closed group that holds a field with an error or a value the user entered
+moqui.reopenMore = function(formEl, validationErrors) {
+    var errorNames = $.map($.makeArray(validationErrors), function(valError) { return valError.field; });
+    $(formEl).find('.aspen-btn-more[aria-expanded="false"]').each(function() {
+        var moreEl = document.getElementById(this.getAttribute('aria-controls')); if (!moreEl) return;
+        var hasError = $(moreEl).find('.has-error').length > 0 || $(moreEl).find(':input[name]').filter(function() {
+            return errorNames.indexOf(this.name) >= 0; }).length > 0;
+        var entered = ($(moreEl).data('moreInitial') || []).some(function(initial) {
+            if (typeof initial.value === 'boolean') return initial.el.checked !== initial.value;
+            var value = ($(initial.el).val() || '').toString();
+            return value.length > 0 && value !== initial.value;
+        });
+        if (hasError || entered) moqui.toggleMore(this, true);
+    });
+};
+$(document.body).on('click', '.aspen-btn-more', function() { moqui.toggleMore(this, this.getAttribute('aria-expanded') !== 'true'); });
 // companion download (card #1165): a check PDF button or link carrying a non-blank alsoDownloadUrl (set when some checks
 // need a separate attachment sheet) also downloads that URL on the same click; a hidden iframe fetches it so the page
 // itself is not navigated. Buttons carry it as a form input, plain links (transitions without actions) in their href.

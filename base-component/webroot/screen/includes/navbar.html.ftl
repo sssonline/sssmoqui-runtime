@@ -24,13 +24,13 @@
         <a class="navbar-text" href="${sri.getScreenUrlInstance().getUrlWithParams()}">${html_title!(ec.resource.expand(sri.screenUrlInfo.targetScreen.getDefaultMenuName()!"Page", ""))}</a>
         <#-- logout button -->
         <a href="${sri.buildUrl("/Login/logout").url}" data-toggle="tooltip" data-original-title="${ec.l10n.localize("Logout")} ${(ec.getUser().getUserAccount().userFullName)!}" data-placement="bottom" class="btn btn-danger btn-sm navbar-btn navbar-right">
-            <i class="fa fa-power-off"></i>
+            <i class="mdi mdi-logout"></i>
         </a>
         <#-- screen documentation/help -->
         <#if screenDocList?has_content>
             <div id="document-menu" class="nav navbar-right dropdown">
                 <a id="document-menu-link" href="#" class="dropdown-toggle btn btn-info btn-sm navbar-btn" data-toggle="dropdown" title="Documentation">
-                    <i class="fa fa-question-circle"></i></a>
+                    <i class="glyphicon glyphicon-question-sign"></i></a>
                 <ul class="dropdown-menu"><#list screenDocList as screenDoc>
                     <li><a href="#" onclick="showScreenDocDialog('${screenDoc.index}')">${screenDoc.title}</a></li>
                 </#list></ul>
@@ -38,7 +38,7 @@
         </#if>
         <#-- dark/light switch -->
         <a href="#" onclick="switchDarkLight();" data-toggle="tooltip" data-original-title="${ec.l10n.localize("Switch Dark/Light")}" data-placement="bottom" class="btn btn-default btn-sm navbar-btn navbar-right">
-            <i class="fa fa-adjust"></i>
+            <i class="mdi mdi-brightness-6"></i>
         </a>
         <#-- header navbar items from the theme -->
         <#assign navbarItemList = sri.getThemeValues("STRT_HEADER_NAVBAR_ITEM")>

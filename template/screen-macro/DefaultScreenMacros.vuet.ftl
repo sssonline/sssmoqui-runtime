@@ -566,7 +566,21 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
 </#macro>
 <#macro "field-group">
     <#assign fgTitle = ec.getResource().expand(.node["@title"]!"", "")!>
-    <#if isAccordion!false>
+    <#if .node["@more"]! == "true">
+        <#-- #1487: optional fields behind a More button named by the title, closed on load; the fields stay in the form.
+             Opening, closing and reopening after a failed save are moqui.toggleMore / moqui.reopenMore in WebrootVue.js -->
+        <#local moreId = formSingleId + "_" + fgTitle?replace("[^A-Za-z0-9]", "", "r")>
+        <#-- the button lines up with the entries above it: in the first of two columns when the group holds field-rows -->
+        <#local moreInRow = .node["field-row"]?has_content>
+        <#if moreInRow><div class="row"><div class="col-sm-6"></#if>
+        <div class="form-group"><div class="<#if moreInRow>col-sm-8 col-sm-offset-4<#else>col-sm-10 col-sm-offset-2</#if>">
+            <button type="button" class="btn btn-sm aspen-btn-more" aria-expanded="false" aria-controls="${moreId}">${fgTitle?html} <i class="glyphicon glyphicon-chevron-down"></i></button>
+        </div></div>
+        <#if moreInRow></div></div></#if>
+        <div id="${moreId}" class="aspen-more-fields<#if .node["@style"]?has_content> ${.node["@style"]}</#if>">
+            <#recurse .node/>
+        </div>
+    <#elseif isAccordion!false>
         <#assign accIsActive = accordionIndex?string == accordionActive>
         <div class="panel panel-default">
             <div class="panel-heading" role="tab" id="${accordionId}_heading${accordionIndex}"><h5 class="panel-title">
@@ -1742,7 +1756,10 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
     <#assign headerAlign = fieldNode["@align"]!"left">
     <#-- #1099 (was #1157): the field's help shows on its column header, chosen by listHeaderHelp's precedence; a blank
          header carries none (the cells keep it). fieldHelpHeaderMap tells formListWidget the header has it. -->
-    <#assign headerTitleText><@fieldTitle fieldSubNode/></#assign>
+    <#-- #1566: @column-title names the column only (Search Options keeps the field's own title); blank: no title and no sort -->
+    <#assign columnTitle = headerFieldNode["@column-title"]!"">
+    <#if columnTitle?has_content && !columnTitle?trim?has_content><#return></#if>
+    <#assign headerTitleText><#if columnTitle?has_content>${ec.getResource().expand(columnTitle, "")?html}<#else><@fieldTitle fieldSubNode/></#if></#assign>
     <#assign headerTooltip = "">
     <#if !fieldSubNode["submit"]?has_content && !titleIsBlank(headerTitleText)><#assign headerTooltip = listHeaderHelp(fieldNode)></#if>
     <#if headerTooltip?has_content><#assign fieldHelpHeaderMap = (fieldHelpHeaderMap!{}) + {(formId!"") + "|" + fieldNode["@name"]: true}></#if>
