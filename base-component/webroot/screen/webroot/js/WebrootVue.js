@@ -198,6 +198,13 @@ moqui.submitOnBlur = function(inputEl) {
 moqui.loadComponent = function(urlInfo, callback, divId) {
     var jsExt = moqui.urlExtensions.js, vueExt = moqui.urlExtensions.vue, vuetExt = moqui.urlExtensions.vuet;
 
+    // #1519: a 404 puts a message where the page or popup would be; with only the notice, the spinner turned forever.
+    // callback goes first: it counts root.loading down, and handleLoadError then sets it to 0
+    var loadError = function(jqXHR, textStatus, errorThrown) {
+        if (textStatus !== 'abort' && jqXHR.status === 404) callback(moqui.loadNotFound(jqXHR));
+        moqui.handleLoadError(jqXHR, textStatus, errorThrown);
+    };
+
     var path, extraPath, search, bodyParameters, renderModes;
     if (typeof urlInfo === 'string') {
         var questIdx = urlInfo.indexOf('?');
@@ -230,7 +237,7 @@ moqui.loadComponent = function(urlInfo, callback, divId) {
     if (urlInfo.renderModes && urlInfo.renderModes.indexOf(vueExt) >= 0) url += ('.' + vueExt);
     if (url.slice(-vueExt.length) === vueExt) {
         console.info("loadComponent vue " + url + (divId ? " id " + divId : ''));
-        var vueAjaxSettings = { type:"GET", url:url, error:moqui.handleLoadError, success: function(resp, status, jqXHR) {
+        var vueAjaxSettings = { type:"GET", url:url, error:loadError, success: function(resp, status, jqXHR) {
                 if (jqXHR.status === 205) {
                     var redirectTo = jqXHR.getResponseHeader("X-Redirect-To")
                     moqui.webrootVue.setUrl(redirectTo);
@@ -262,7 +269,7 @@ moqui.loadComponent = function(urlInfo, callback, divId) {
     if (search && search.length > 0) url += ('?' + search);
 
     console.info("loadComponent " + url + (divId ? " id " + divId : ''));
-    var ajaxSettings = { type:"GET", url:url, error:moqui.handleLoadError, success: function(resp, status, jqXHR) {
+    var ajaxSettings = { type:"GET", url:url, error:loadError, success: function(resp, status, jqXHR) {
         if (jqXHR.status === 205) {
             var redirectTo = jqXHR.getResponseHeader("X-Redirect-To")
             moqui.webrootVue.setUrl(redirectTo);
@@ -280,7 +287,7 @@ moqui.loadComponent = function(urlInfo, callback, divId) {
                     callback(jsCompObj);
                 } else {
                     var htmlUrl = (path.slice(-jsExt.length) === jsExt ? path.slice(0, -jsExt.length) : path) + '.' + vuetExt;
-                    $.ajax({ type:"GET", url:htmlUrl, error:moqui.handleLoadError, success: function (htmlText) {
+                    $.ajax({ type:"GET", url:htmlUrl, error:loadError, success: function (htmlText) {
                         jsCompObj.template = htmlText;
                         if (isServerStatic) { moqui.componentCache.put(path, jsCompObj); }
                         callback(jsCompObj);
@@ -307,6 +314,14 @@ moqui.loadComponent = function(urlInfo, callback, divId) {
 /* ========== placeholder components ========== */
 moqui.NotFound = Vue.extend({ template: '<div id="current-page-root"><h4>Screen not found at {{this.$root.currentPath}}</h4></div>' });
 moqui.EmptyComponent = Vue.extend({ template: '<div id="current-page-root"><div class="spinner"><div>&nbsp;</div></div></div>' });
+
+/* What a page or popup shows when its load answers 404: the server's own message when it sent a plain one (a record that
+   wasn't found), else a general one. A new object each time because dynamic-dialog sets mounted on what it loads. */
+moqui.loadNotFound = function(jqXHR) {
+    var isPlain = (jqXHR.getResponseHeader('Content-Type') || '').indexOf('text/plain') === 0;
+    var message = (isPlain && jqXHR.responseText) || 'This page was not found.';
+    return { isNotFound:true, template: '<div><h4>{{message}}</h4></div>', data: function() { return { message:message } } };
+};
 
 /* ========== inline components ========== */
 Vue.component('m-link', {
@@ -1605,7 +1620,14 @@ moqui.webrootVue = new Vue({
                 var vm = this;
                 var menuDataUrl = this.appRootPath && this.appRootPath.length && screenUrl.indexOf(this.appRootPath) === 0 ?
                     this.appRootPath + "/menuData" + screenUrl.slice(this.appRootPath.length) : "/menuData" + screenUrl;
-                $.ajax({ type:"GET", url:menuDataUrl, dataType:"text", error:moqui.handleAjaxError, success: function(outerListText) {
+                $.ajax({ type:"GET", url:menuDataUrl, dataType:"text", error: function(jqXHR, textStatus, errorThrown) {
+                    moqui.handleAjaxError(jqXHR, textStatus, errorThrown);
+                    // an address with no screen fails here, before any page load; with no page showing yet the spinner would
+                    // turn forever. A page already open stays as it is, with the notice.
+                    var top = vm.activeSubscreens[0];
+                    if (jqXHR.status === 404 && vm.currentLinkUrl === url && top && top.activeComponent === moqui.EmptyComponent)
+                        top.activeComponent = moqui.loadNotFound(jqXHR);
+                }, success: function(outerListText) {
                     var outerList = null;
                     // console.log("menu response " + outerListText);
                     try { outerList = JSON.parse(outerListText); } catch (e) { console.info("Error parson menu list JSON: " + e); }
@@ -1696,7 +1718,7 @@ moqui.webrootVue = new Vue({
             if (contComp) { contComp.reload(); } else { console.error("Container with ID " + contId + " not found, not reloading"); }},
         loadContainer: function(contId, url) { var contComp = this.activeContainers[contId];
             if (contComp) { contComp.load(url); } else { console.error("Container with ID " + contId + " not found, not loading url " + url); }},
-        addNavPlugin: function(url) { var vm = this; moqui.loadComponent(this.appRootPath + url, function(comp) { vm.navPlugins.push(comp); }) },
+        addNavPlugin: function(url) { var vm = this; moqui.loadComponent(this.appRootPath + url, function(comp) { if (!comp.isNotFound) vm.navPlugins.push(comp); }) },
         addNavPluginsWait: function(urlList, urlIndex) { if (urlList && urlList.length > urlIndex) {
             this.addNavPlugin(urlList[urlIndex]);
             var vm = this;
