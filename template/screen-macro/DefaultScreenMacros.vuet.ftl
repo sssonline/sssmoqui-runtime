@@ -1769,15 +1769,14 @@ ${sri.renderIncludeScreen(.node["@location"], .node["@share-scope"]!)}
         <#if fieldSubNode["@show-order-by"]! == "true" || fieldSubNode["@show-order-by"]! == "case-insensitive">
             <#assign caseInsensitive = fieldSubNode["@show-order-by"]! == "case-insensitive">
             <#assign curFieldName = fieldNode["@name"]>
-            <#assign curOrderByField = ec.getContext().orderByField!>
-            <#if curOrderByField?has_content && curOrderByField?contains(",")>
-                <#list curOrderByField?split(",") as curOrderByFieldCandidate>
-                    <#if curOrderByFieldCandidate?has_content && curOrderByFieldCandidate?contains(curFieldName)>
-                        <#assign curOrderByField = curOrderByFieldCandidate><#break></#if>
-                </#list>
-            </#if>
-            <#assign ascActive = curOrderByField?has_content && curOrderByField?contains(curFieldName) && !curOrderByField?starts_with("-")>
-            <#assign descActive = curOrderByField?has_content && curOrderByField?contains(curFieldName) && curOrderByField?starts_with("-")>
+            <#-- #1513: lit only for this very column: the whole name must match after the +, - and ^ prefixes (quantity is not
+                 quantityOnHandTotal) -->
+            <#assign ascActive = false><#assign descActive = false>
+            <#list (ec.getContext().orderByField!"")?string?split(",") as curOrderByFieldCandidate>
+                <#assign curOrderByField = curOrderByFieldCandidate?trim>
+                <#if curOrderByField?replace("^[-+^]+", "", "r") == curFieldName>
+                    <#assign descActive = curOrderByField?starts_with("-")><#assign ascActive = !descActive><#break></#if>
+            </#list>
             <#assign ascOrderByUrlInfo = sri.getScreenUrlInstance().cloneUrlInstance().addParameter("orderByField", caseInsensitive?string("^","") + curFieldName)>
             <#assign descOrderByUrlInfo = sri.getScreenUrlInstance().cloneUrlInstance().addParameter("orderByField", "-" + caseInsensitive?string("^","") + curFieldName)>
             <#if ascActive><#assign ascOrderByUrlInfo = descOrderByUrlInfo></#if>
